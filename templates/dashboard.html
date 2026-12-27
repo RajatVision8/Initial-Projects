@@ -3,124 +3,481 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Weekly Task Dashboard</title>
+  <title>{{ owner_name }}'s Weekflow — Weekly Task Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f46e5'/%3E%3Cstop offset='1' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial,sans-serif' font-weight='800' font-size='18' fill='white'%3EW%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("weekflow_theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", saved || (prefersDark ? "dark" : "light"));
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+  <script>window.WEEKFLOW_DAILY = {{ daily | tojson }};</script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
-<body>
+<body data-owner="{{ owner_name }}">
+  <!-- Flash Toast Notifications -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="toast-stack" role="status" aria-live="polite">
+        {% for category, message in messages %}
+          <div class="toast {{ category }}">
+            <span class="toast-icon" aria-hidden="true">
+              {% if category == 'success' %}
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              {% else %}
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {% endif %}
+            </span>
+            <span>{{ message }}</span>
+            <button type="button" class="toast-close" aria-label="Dismiss notification">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
   <div class="layout">
+    <!-- Sidebar -->
     <aside class="sidebar">
-      <div class="brand"><span class="brand-mark">W</span><span>Weekflow</span></div>
-      <div class="side-label">WORKSPACE</div>
-      <a class="nav active" href="{{ url_for('dashboard') }}">▦ &nbsp; Weekly dashboard</a>
-      <div class="side-note">Plan your week.<br>Make progress every day.</div>
-      <div class="sidebar-bottom">PERSONAL TASK SPACE</div>
+      <div class="brand-row">
+        <a class="brand" href="{{ url_for('dashboard') }}">
+          <span class="brand-mark">W</span>
+          <span class="brand-text">
+            <span class="brand-name">Weekflow</span>
+            <span class="brand-sub">{{ owner_name }}'s Space</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="mobile-actions">
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <div class="avatar avatar-sm" title="{{ owner_name }}">{{ owner_initial }}</div>
+      </div>
+
+      <div class="side-section-label">Workspace</div>
+      <nav class="side-nav" aria-label="Dashboard sections">
+        <a class="nav-link active" href="#overview">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Overview</span>
+        </a>
+        <a class="nav-link" href="#analytics">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Progress</span>
+        </a>
+        <a class="nav-link" href="#tasks">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Weekly tasks</span>
+          <span class="nav-badge tabular">{{ remaining }}</span>
+        </a>
+      </nav>
+
+      <div class="side-focus-card">
+        <div class="side-focus-head">
+          <span>Weekly pulse</span>
+          <span class="side-focus-pill tabular">{{ progress }}%</span>
+        </div>
+        <p class="side-focus-note">
+          {% if total == 0 %}
+            A clean slate for the week. Plan your first task to start tracking.
+          {% elif progress == 100 %}
+            Every task for the week is checked off. Nice work, {{ owner_name }}!
+          {% else %}
+            {{ completed }} done across {{ active_days }} active {{ 'day' if active_days == 1 else 'days' }} this week.
+          {% endif %}
+        </p>
+        <div class="mini-week-strip" aria-label="7-day completion overview">
+          {% for d in daily %}
+            {% set cls = '' %}
+            {% if d.total > 0 and d.completed == d.total %}
+              {% set cls = 'complete' %}
+            {% elif d.completed > 0 %}
+              {% set cls = 'partial' %}
+            {% elif d.total > 0 %}
+              {% set cls = 'has-tasks' %}
+            {% endif %}
+            <div class="mini-day {% if d.is_today %}is-today{% endif %}" title="{{ d.full_label }}: {{ d.completed }}/{{ d.total }} done">
+              <span class="mini-dot {{ cls }}"></span>
+              <span>{{ d.label[:1] }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="profile-card">
+          <div class="avatar" aria-hidden="true">{{ owner_initial }}</div>
+          <div class="profile-info">
+            <div class="profile-name">{{ owner_name }}</div>
+            <div class="profile-role">Personal workspace</div>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
     </aside>
 
-    <main class="main">
+    <!-- Main Content -->
+    <main class="main" id="overview">
       <header class="topbar">
-        <div><div class="eyebrow">OVERVIEW / THIS WEEK</div><h1>Weekly dashboard</h1></div>
-        <div class="week-pill">▣ &nbsp; {{ week_label }}</div>
+        <div>
+          <div class="eyebrow accent">{{ owner_name }}'s Workspace / This Week</div>
+          <h1 id="greetingHeading">{{ greeting }}, {{ owner_name }}</h1>
+        </div>
+        <div class="topbar-right">
+          <div class="week-pill">
+            <svg class="icon-sm icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span class="tabular">{{ week_label }}</span>
+          </div>
+          <button type="button" class="quick-add-top" data-focus-add>
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New task</span>
+          </button>
+        </div>
       </header>
 
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages %}
-          <div class="flash {{ category }}">{{ message }}</div>
-        {% endfor %}
-      {% endwith %}
+      <!-- Personalized Hero Banner -->
+      <section class="hero">
+        <div class="hero-content">
+          <div class="hero-eyebrow"><span class="hero-dot"></span> {{ owner_name }}'s week at a glance</div>
+          <h2>{{ hero_headline }}</h2>
+          <p>{{ hero_sub }}</p>
+          <div class="hero-meta">
+            <span class="hero-chip tabular">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              {{ completed }} / {{ total }} completed
+            </span>
+            {% if best_day %}
+              <span class="hero-chip">
+                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                Best day: {{ best_day }}
+              </span>
+            {% endif %}
+          </div>
+        </div>
 
-      <section class="welcome">
-        <div><div class="eyebrow light">YOUR WEEK AT A GLANCE</div><h2>Small steps add up.</h2><p>Keep your priorities clear and track your progress throughout the week.</p></div>
-        <div class="welcome-icon">↗</div>
+        <div class="hero-today-card">
+          <div>
+            <div class="today-label">{{ today_weekday }}</div>
+            <div class="today-num tabular">{{ today_day_num }}</div>
+            <div class="today-month">{{ today_month }}</div>
+          </div>
+          <div class="today-progress tabular">
+            {% if today_total == 0 %}
+              No tasks today
+            {% else %}
+              {{ today_completed }} of {{ today_total }} done today
+            {% endif %}
+          </div>
+        </div>
       </section>
 
-      <section class="stats">
-        <article class="stat-card"><div class="stat-top"><span>Total tasks</span><span class="stat-icon blue">▤</span></div><strong>{{ total }}</strong><small>Planned this week</small></article>
-        <article class="stat-card"><div class="stat-top"><span>Completed</span><span class="stat-icon green">✓</span></div><strong>{{ completed }}</strong><small>Tasks finished</small></article>
-        <article class="stat-card"><div class="stat-top"><span>In progress</span><span class="stat-icon orange">◷</span></div><strong>{{ in_progress }}</strong><small>Currently underway</small></article>
-        <article class="stat-card"><div class="stat-top"><span>Weekly progress</span><span class="stat-icon purple">↗</span></div><strong>{{ progress }}%</strong><small>Completion rate</small></article>
+      <!-- KPI Summary Cards -->
+      <section class="stats" aria-label="Weekly summary metrics">
+        <article class="stat-card">
+          <div class="stat-top">
+            <span>Total tasks</span>
+            <span class="stat-icon blue" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            </span>
+          </div>
+          <strong class="stat-value tabular">{{ total }}</strong>
+          <small>{% if remaining == 0 and total > 0 %}All wrapped up{% elif remaining > 0 %}{{ remaining }} left to finish{% else %}Planned this week{% endif %}</small>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-top">
+            <span>Completed</span>
+            <span class="stat-icon green" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </span>
+          </div>
+          <strong class="stat-value tabular">{{ completed }}</strong>
+          <small>{{ today_completed }} finished today</small>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-top">
+            <span>In progress</span>
+            <span class="stat-icon amber" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+          </div>
+          <strong class="stat-value tabular">{{ in_progress }}</strong>
+          <small>{% if in_progress == 0 %}Nothing underway{% else %}Currently underway{% endif %}</small>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-top">
+            <span>Weekly progress</span>
+            <span class="stat-icon violet" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            </span>
+          </div>
+          <strong class="stat-value tabular">{{ progress }}%</strong>
+          <div class="stat-bar" aria-hidden="true"><span style="width: {{ progress }}%"></span></div>
+        </article>
       </section>
 
-      <section class="content-grid">
+      <!-- Analytics Grid -->
+      <section class="content-grid" id="analytics">
         <article class="panel chart-panel">
-          <div class="panel-heading"><div><h3>Weekly progress</h3><p>Completed tasks by day</p></div><span class="mini-tag">THIS WEEK</span></div>
-          <div class="chart-wrap"><canvas id="weeklyChart"></canvas></div>
-          <div class="chart-legend"><span><i class="dot done"></i> Completed</span><span><i class="dot planned"></i> Total tasks</span></div>
+          <div class="panel-heading">
+            <div>
+              <h3>Daily rhythm</h3>
+              <p>Completed versus total planned tasks each day</p>
+            </div>
+            <span class="mini-tag">Mon – Sun</span>
+          </div>
+          <div class="chart-wrap" id="chartWrap">
+            <canvas id="weeklyChart"></canvas>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><i class="legend-dot done"></i> Completed</span>
+            <span class="legend-item"><i class="legend-dot planned"></i> Total tasks</span>
+            <span class="legend-meta">• Today highlighted</span>
+          </div>
         </article>
 
         <article class="panel progress-panel">
-          <div class="panel-heading"><div><h3>Overall completion</h3><p>Your weekly target progress</p></div></div>
-          <div class="progress-ring" style="--progress: {{ progress }}%"><div class="ring-inner"><strong>{{ progress }}%</strong><span>completed</span></div></div>
-          <div class="progress-caption"><strong>{{ completed }} of {{ total }}</strong><span>tasks completed</span></div>
-          <div class="progress-track"><span style="width: {{ progress }}%"></span></div>
+          <div class="panel-heading">
+            <div>
+              <h3>Overall completion</h3>
+              <p>{{ owner_name }}'s weekly target breakdown</p>
+            </div>
+          </div>
+
+          {% set circumference = 408.41 %}
+          {% set target_offset = circumference - (circumference * progress / 100) %}
+          <div class="ring-stage">
+            <svg class="ring-svg" viewBox="0 0 160 160" role="img" aria-label="{{ progress }} percent of weekly tasks completed">
+              <defs>
+                <linearGradient id="weekflowRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#4f46e5"/>
+                  <stop offset="100%" stop-color="#8b5cf6"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="80" cy="80" r="65"/>
+              <circle
+                class="ring-fg"
+                id="progressRingFg"
+                cx="80" cy="80" r="65"
+                stroke-dasharray="{{ circumference }}"
+                stroke-dashoffset="{{ circumference }}"
+                data-target-offset="{{ '%.2f'|format(target_offset) }}"
+              />
+            </svg>
+            <div class="ring-center">
+              <strong class="tabular">{{ progress }}%</strong>
+              <span>{{ completed }} of {{ total }} done</span>
+            </div>
+          </div>
+
+          <div class="breakdown-bar" aria-hidden="true">
+            {% if total > 0 %}
+              <span class="seg-done" style="width: {{ (completed / total * 100)|round(1) }}%"></span>
+              <span class="seg-prog" style="width: {{ (in_progress / total * 100)|round(1) }}%"></span>
+              <span class="seg-todo" style="width: {{ (todo_count / total * 100)|round(1) }}%"></span>
+            {% endif %}
+          </div>
+
+          <div class="breakdown-list">
+            <div class="bk-item">
+              <span class="bk-label"><i class="bk-dot done"></i>Done</span>
+              <strong class="tabular">{{ completed }}</strong>
+            </div>
+            <div class="bk-item">
+              <span class="bk-label"><i class="bk-dot prog"></i>Active</span>
+              <strong class="tabular">{{ in_progress }}</strong>
+            </div>
+            <div class="bk-item">
+              <span class="bk-label"><i class="bk-dot todo"></i>To do</span>
+              <strong class="tabular">{{ todo_count }}</strong>
+            </div>
+          </div>
         </article>
       </section>
 
-      <section class="panel tasks-panel">
-        <div class="panel-heading task-heading"><div><h3>Weekly tasks</h3><p>Update each task as you make progress.</p></div><span class="count-pill">{{ total }} tasks</span></div>
+      <!-- Weekly Tasks Panel -->
+      <section class="panel tasks-panel" id="tasks">
+        <div class="panel-heading task-heading">
+          <div>
+            <h3>Weekly tasks</h3>
+            <p>Click a checkbox to finish, filter by status, or add straight to any day.</p>
+          </div>
+          <span class="count-pill tabular">{{ total }} {{ 'task' if total == 1 else 'tasks' }}</span>
+        </div>
 
-        <form class="add-form" method="POST">
-          <input name="title" type="text" placeholder="What do you need to do?" required maxlength="120">
-          <select name="task_date" required>
-            {% for day in dates %}
-              <option value="{{ day.isoformat() }}" {% if day.isoformat() == today %}selected{% endif %}>{{ day.strftime('%A, %d %b') }}</option>
-            {% endfor %}
-          </select>
-          <button type="submit">+ Add task</button>
+        <form class="add-form" method="POST" action="{{ url_for('dashboard') }}" data-preserve-scroll>
+          <div class="add-input-wrap">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <input id="taskTitleInput" name="title" type="text" placeholder="What would you like to get done, {{ owner_name }}?" required maxlength="120" autocomplete="off">
+            <span class="kbd-hint" title="Press N to focus">N</span>
+          </div>
+          <div class="add-date-wrap">
+            <select id="taskDateSelect" name="task_date" aria-label="Choose day" required>
+              {% for day in dates %}
+                <option value="{{ day.isoformat() }}" {% if day.isoformat() == today %}selected{% endif %}>
+                  {{ day.strftime('%a, %d %b') }}{% if day.isoformat() == today %} (Today){% endif %}
+                </option>
+              {% endfor %}
+            </select>
+            <svg class="icon-xs select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <button type="submit" class="btn-primary">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Add task</span>
+          </button>
         </form>
 
-        {% for day in dates %}
-          {% set day_tasks = tasks | selectattr('task_date', 'equalto', day.isoformat()) | list %}
-          <div class="day-group">
-            <div class="day-heading"><span>{{ day.strftime('%A') }}</span><span>{{ day.strftime('%d %b') }} · {{ day_tasks|length }} tasks</span></div>
-            {% if day_tasks %}
-              {% for task in day_tasks %}
-                <div class="task-row">
-                  <span class="task-check {% if task.status == 'Completed' %}checked{% endif %}">{% if task.status == 'Completed' %}✓{% else %}·{% endif %}</span>
-                  <span class="task-title {% if task.status == 'Completed' %}is-done{% endif %}">{{ task.title }}</span>
-                  <form method="POST" action="{{ url_for('update_status', task_id=task.id) }}">
-                    <select class="status-select {{ task.status|lower|replace(' ', '-') }}" name="status" onchange="this.form.submit()">
-                      {% for status in statuses %}
-                        <option value="{{ status }}" {% if task.status == status %}selected{% endif %}>{{ status }}</option>
-                      {% endfor %}
-                    </select>
-                  </form>
-                  <form method="POST" action="{{ url_for('delete_task', task_id=task.id) }}" onsubmit="return confirm('Delete this task?')">
-                    <button class="delete-btn" title="Delete task" aria-label="Delete task">×</button>
-                  </form>
-                </div>
-              {% endfor %}
-            {% else %}
-              <div class="empty-day">No tasks planned for this day.</div>
-            {% endif %}
+        <!-- Filter & Search Toolbar -->
+        <div class="tasks-toolbar">
+          <div class="filter-pills" role="group" aria-label="Filter tasks by status">
+            <button type="button" class="filter-pill active" data-status-filter="all">All <span class="pill-count tabular">{{ total }}</span></button>
+            <button type="button" class="filter-pill" data-status-filter="To do">To do <span class="pill-count tabular">{{ todo_count }}</span></button>
+            <button type="button" class="filter-pill" data-status-filter="In progress">In progress <span class="pill-count tabular">{{ in_progress }}</span></button>
+            <button type="button" class="filter-pill" data-status-filter="Completed">Completed <span class="pill-count tabular">{{ completed }}</span></button>
           </div>
-        {% endfor %}
+          <div class="toolbar-right">
+            <div class="search-wrap">
+              <svg class="icon-sm icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="search" id="taskSearchInput" class="search-input" placeholder="Search tasks…" aria-label="Search tasks">
+            </div>
+            <button type="button" id="todayOnlyToggle" class="today-toggle" aria-pressed="false">
+              <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Today only</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Day Cards -->
+        <div class="days-list">
+          {% for group in day_groups %}
+            <div class="day-card {% if group.is_today %}is-today{% endif %}" data-is-today="{{ 'true' if group.is_today else 'false' }}">
+              <div class="day-header">
+                <div class="day-header-left">
+                  <span class="day-name">{{ group.weekday }}</span>
+                  <span class="day-date">{{ group.short_date }}</span>
+                  {% if group.is_today %}
+                    <span class="today-badge">Today</span>
+                  {% endif %}
+                </div>
+                <div class="day-header-right">
+                  {% if group.total > 0 %}
+                    <div class="day-progress-wrap tabular">
+                      <div class="day-mini-bar" aria-hidden="true"><span style="width: {{ group.progress }}%"></span></div>
+                      <span>{{ group.completed }}/{{ group.total }}</span>
+                    </div>
+                  {% endif %}
+                  <button type="button" class="day-add-btn" data-focus-add data-date="{{ group.iso }}" aria-label="Add task for {{ group.weekday }}">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Add</span>
+                  </button>
+                </div>
+              </div>
+
+              {% if group.tasks %}
+                <div class="task-list">
+                  {% for task in group.tasks %}
+                    {% set status_slug = task.status|lower|replace(' ', '-') %}
+                    {% set next_status = 'To do' if task.status == 'Completed' else 'Completed' %}
+                    <div class="task-row" data-status="{{ task.status }}" data-title="{{ task.title }}">
+                      <form class="check-form" method="POST" action="{{ url_for('update_status', task_id=task.id) }}" data-preserve-scroll>
+                        <input type="hidden" name="status" value="{{ next_status }}">
+                        <button
+                          type="submit"
+                          class="task-check-btn {{ status_slug }}"
+                          title="{{ 'Mark as To do' if task.status == 'Completed' else 'Mark as Completed' }}"
+                          aria-label="{{ 'Mark ' ~ task.title ~ ' as To do' if task.status == 'Completed' else 'Mark ' ~ task.title ~ ' as Completed' }}"
+                        >
+                          {% if task.status == 'Completed' %}
+                            <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                          {% elif task.status == 'In progress' %}
+                            <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/></svg>
+                          {% endif %}
+                        </button>
+                      </form>
+
+                      <span class="task-title {% if task.status == 'Completed' %}is-done{% endif %}">{{ task.title }}</span>
+
+                      <form method="POST" action="{{ url_for('update_status', task_id=task.id) }}" data-preserve-scroll>
+                        <div class="status-wrap">
+                          <select class="status-select {{ status_slug }}" name="status" aria-label="Status for {{ task.title }}" data-auto-submit>
+                            {% for status in statuses %}
+                              <option value="{{ status }}" {% if task.status == status %}selected{% endif %}>{{ status }}</option>
+                            {% endfor %}
+                          </select>
+                          <svg class="icon-xs status-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </div>
+                      </form>
+
+                      <form method="POST" action="{{ url_for('delete_task', task_id=task.id) }}" data-preserve-scroll>
+                        <button
+                          type="button"
+                          class="delete-btn"
+                          data-delete-trigger
+                          data-task-title="{{ task.title }}"
+                          title="Delete task"
+                          aria-label="Delete {{ task.title }}"
+                        >
+                          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                        </button>
+                      </form>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="empty-day">
+                  <span>No tasks planned for {{ group.weekday }}.</span>
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="empty-filter-state" id="emptyFilterState">
+          <div class="empty-filter-icon">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </div>
+          <h4>No matching tasks</h4>
+          <p>Try a different search term or reset your active filters.</p>
+          <button type="button" class="btn-ghost" id="resetFiltersBtn">Reset filters</button>
+        </div>
       </section>
-      <footer>Weekflow · A simple space to plan, focus and finish.</footer>
+
+      <footer>
+        Crafted for <strong>{{ owner_name }}</strong> · Weekflow personal task space
+      </footer>
     </main>
   </div>
 
-  <script>
-    const dailyData = {{ daily | tojson }};
-    const ctx = document.getElementById('weeklyChart');
-    new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: dailyData.map(day => day.label),
-        datasets: [
-          { label: 'Completed', data: dailyData.map(day => day.completed), backgroundColor: '#5278e8', borderRadius: 7, barPercentage: 0.55 },
-          { label: 'Total tasks', data: dailyData.map(day => day.total), backgroundColor: '#e6ebf5', borderRadius: 7, barPercentage: 0.55 }
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: '#7d879b' } },
-          y: { beginAtZero: true, ticks: { precision: 0, color: '#7d879b' }, grid: { color: '#edf0f5' } }
-        }
-      }
-    });
-  </script>
+  <!-- Custom Delete Confirmation Modal -->
+  <div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal">
+      <div class="modal-icon" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      </div>
+      <h3 id="deleteModalTitle">Delete task?</h3>
+      <p>Are you sure you want to remove <span class="modal-task-name" id="deleteModalTaskName">this task</span> from your week? This action cannot be undone.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="cancelDeleteBtn">Cancel</button>
+        <button type="button" class="btn-danger" id="confirmDeleteBtn">Delete task</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
