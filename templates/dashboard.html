@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weekly Task Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">W</span><span>Weekflow</span></div>
+      <div class="side-label">WORKSPACE</div>
+      <a class="nav active" href="{{ url_for('dashboard') }}">▦ &nbsp; Weekly dashboard</a>
+      <div class="side-note">Plan your week.<br>Make progress every day.</div>
+      <div class="sidebar-bottom">PERSONAL TASK SPACE</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">OVERVIEW / THIS WEEK</div><h1>Weekly dashboard</h1></div>
+        <div class="week-pill">▣ &nbsp; {{ week_label }}</div>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <section class="welcome">
+        <div><div class="eyebrow light">YOUR WEEK AT A GLANCE</div><h2>Small steps add up.</h2><p>Keep your priorities clear and track your progress throughout the week.</p></div>
+        <div class="welcome-icon">↗</div>
+      </section>
+
+      <section class="stats">
+        <article class="stat-card"><div class="stat-top"><span>Total tasks</span><span class="stat-icon blue">▤</span></div><strong>{{ total }}</strong><small>Planned this week</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Completed</span><span class="stat-icon green">✓</span></div><strong>{{ completed }}</strong><small>Tasks finished</small></article>
+        <article class="stat-card"><div class="stat-top"><span>In progress</span><span class="stat-icon orange">◷</span></div><strong>{{ in_progress }}</strong><small>Currently underway</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Weekly progress</span><span class="stat-icon purple">↗</span></div><strong>{{ progress }}%</strong><small>Completion rate</small></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel chart-panel">
+          <div class="panel-heading"><div><h3>Weekly progress</h3><p>Completed tasks by day</p></div><span class="mini-tag">THIS WEEK</span></div>
+          <div class="chart-wrap"><canvas id="weeklyChart"></canvas></div>
+          <div class="chart-legend"><span><i class="dot done"></i> Completed</span><span><i class="dot planned"></i> Total tasks</span></div>
+        </article>
+
+        <article class="panel progress-panel">
+          <div class="panel-heading"><div><h3>Overall completion</h3><p>Your weekly target progress</p></div></div>
+          <div class="progress-ring" style="--progress: {{ progress }}%"><div class="ring-inner"><strong>{{ progress }}%</strong><span>completed</span></div></div>
+          <div class="progress-caption"><strong>{{ completed }} of {{ total }}</strong><span>tasks completed</span></div>
+          <div class="progress-track"><span style="width: {{ progress }}%"></span></div>
+        </article>
+      </section>
+
+      <section class="panel tasks-panel">
+        <div class="panel-heading task-heading"><div><h3>Weekly tasks</h3><p>Update each task as you make progress.</p></div><span class="count-pill">{{ total }} tasks</span></div>
+
+        <form class="add-form" method="POST">
+          <input name="title" type="text" placeholder="What do you need to do?" required maxlength="120">
+          <select name="task_date" required>
+            {% for day in dates %}
+              <option value="{{ day.isoformat() }}" {% if day.isoformat() == today %}selected{% endif %}>{{ day.strftime('%A, %d %b') }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit">+ Add task</button>
+        </form>
+
+        {% for day in dates %}
+          {% set day_tasks = tasks | selectattr('task_date', 'equalto', day.isoformat()) | list %}
+          <div class="day-group">
+            <div class="day-heading"><span>{{ day.strftime('%A') }}</span><span>{{ day.strftime('%d %b') }} · {{ day_tasks|length }} tasks</span></div>
+            {% if day_tasks %}
+              {% for task in day_tasks %}
+                <div class="task-row">
+                  <span class="task-check {% if task.status == 'Completed' %}checked{% endif %}">{% if task.status == 'Completed' %}✓{% else %}·{% endif %}</span>
+                  <span class="task-title {% if task.status == 'Completed' %}is-done{% endif %}">{{ task.title }}</span>
+                  <form method="POST" action="{{ url_for('update_status', task_id=task.id) }}">
+                    <select class="status-select {{ task.status|lower|replace(' ', '-') }}" name="status" onchange="this.form.submit()">
+                      {% for status in statuses %}
+                        <option value="{{ status }}" {% if task.status == status %}selected{% endif %}>{{ status }}</option>
+                      {% endfor %}
+                    </select>
+                  </form>
+                  <form method="POST" action="{{ url_for('delete_task', task_id=task.id) }}" onsubmit="return confirm('Delete this task?')">
+                    <button class="delete-btn" title="Delete task" aria-label="Delete task">×</button>
+                  </form>
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty-day">No tasks planned for this day.</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </section>
+      <footer>Weekflow · A simple space to plan, focus and finish.</footer>
+    </main>
+  </div>
+
+  <script>
+    const dailyData = {{ daily | tojson }};
+    const ctx = document.getElementById('weeklyChart');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: dailyData.map(day => day.label),
+        datasets: [
+          { label: 'Completed', data: dailyData.map(day => day.completed), backgroundColor: '#5278e8', borderRadius: 7, barPercentage: 0.55 },
+          { label: 'Total tasks', data: dailyData.map(day => day.total), backgroundColor: '#e6ebf5', borderRadius: 7, barPercentage: 0.55 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#7d879b' } },
+          y: { beginAtZero: true, ticks: { precision: 0, color: '#7d879b' }, grid: { color: '#edf0f5' } }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
